@@ -392,7 +392,7 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
             exception_args = list(exception.args)
             exception_str = str(exception) if str(exception) else "No message"
             definition_preview = definition[:500] if len(definition) > 500 else definition
-            
+
             invalid_definition = InvalidDefinition()
             invalid_definition.message = (
                 f"State Machine Validation Error:\n"
@@ -401,14 +401,13 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
                 f"  Error Message: {exception_str}\n"
                 f"  Definition preview: {definition_preview}..."
             )
-            
+
             # Log the full error for debugging
-            LOG.error(
+            LOG.exception(
                 "State machine validation failed: %s: %s\nFull definition:\n%s",
                 exception_name,
                 exception_str,
                 definition,
-                exc_info=True,
             )
             raise invalid_definition
 

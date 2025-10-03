@@ -171,7 +171,7 @@ class StateTaskServiceCodeBuild(StateTaskServiceCallback):
             state_credentials=state_credentials,
         )
         submission_output: dict = env.stack.pop()
-        
+
         # Determine if this is a batch build or single build
         build_id = submission_output.get("Build", {}).get("Id") or submission_output.get(
             "BuildBatch", {}
@@ -186,7 +186,7 @@ class StateTaskServiceCodeBuild(StateTaskServiceCallback):
                 if build_batches:
                     build_batch = build_batches[0]
                     build_status = build_batch.get("buildBatchStatus")
-                    
+
                     if build_status in _CODEBUILD_COMPLETED_STATUS_SET:
                         self._normalise_response(
                             response=response, service_action_name="batch_get_build_batches"
@@ -198,7 +198,9 @@ class StateTaskServiceCodeBuild(StateTaskServiceCallback):
                         raise FailureEventException(
                             FailureEvent(
                                 env=env,
-                                error_name=StatesErrorName(typ=StatesErrorNameType.StatesTaskFailed),
+                                error_name=StatesErrorName(
+                                    typ=StatesErrorNameType.StatesTaskFailed
+                                ),
                                 event_type=HistoryEventType.TaskFailed,
                                 event_details=EventDetails(
                                     taskFailedEventDetails=TaskFailedEventDetails(
@@ -217,7 +219,7 @@ class StateTaskServiceCodeBuild(StateTaskServiceCallback):
                 if builds:
                     build = builds[0]
                     build_status = build.get("buildStatus")
-                    
+
                     if build_status in _CODEBUILD_COMPLETED_STATUS_SET:
                         self._normalise_response(
                             response=response, service_action_name="batch_get_builds"
@@ -229,7 +231,9 @@ class StateTaskServiceCodeBuild(StateTaskServiceCallback):
                         raise FailureEventException(
                             FailureEvent(
                                 env=env,
-                                error_name=StatesErrorName(typ=StatesErrorNameType.StatesTaskFailed),
+                                error_name=StatesErrorName(
+                                    typ=StatesErrorNameType.StatesTaskFailed
+                                ),
                                 event_type=HistoryEventType.TaskFailed,
                                 event_details=EventDetails(
                                     taskFailedEventDetails=TaskFailedEventDetails(
@@ -262,4 +266,3 @@ class StateTaskServiceCodeBuild(StateTaskServiceCallback):
         response = getattr(codebuild_client, api_action)(**normalised_parameters)
         response.pop("ResponseMetadata", None)
         env.stack.append(response)
-

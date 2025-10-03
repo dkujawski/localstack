@@ -19,11 +19,11 @@ class TestCodeBuildIntegration:
         self, aws_client, create_iam_role_for_sfn, create_state_machine, snapshot
     ):
         """Test that state machines with CodeBuild integrations can be created successfully"""
-        
+
         # This test validates that the CodeBuild integration is recognized and doesn't cause
         # deployment failures. The actual execution may fail if CodeBuild project doesn't exist,
         # but the state machine creation should succeed.
-        
+
         definition = {
             "Comment": "Test CodeBuild integration",
             "StartAt": "BuildProject",
@@ -31,12 +31,10 @@ class TestCodeBuildIntegration:
                 "BuildProject": {
                     "Type": "Task",
                     "Resource": "arn:aws:states:::codebuild:startBuild.sync",
-                    "Parameters": {
-                        "ProjectName": "test-project"
-                    },
-                    "End": True
+                    "Parameters": {"ProjectName": "test-project"},
+                    "End": True,
                 }
-            }
+            },
         }
 
         # Create state machine - this should succeed even though CodeBuild project doesn't exist
@@ -47,13 +45,11 @@ class TestCodeBuildIntegration:
         )
 
         snapshot.match("create-result", create_result)
-        
+
         # Verify the state machine was created
         sm_arn = create_result["stateMachineArn"]
-        describe_result = aws_client.stepfunctions.describe_state_machine(
-            stateMachineArn=sm_arn
-        )
-        
+        describe_result = aws_client.stepfunctions.describe_state_machine(stateMachineArn=sm_arn)
+
         snapshot.match("describe-result", describe_result)
         assert describe_result["status"] == "ACTIVE"
 
@@ -62,10 +58,10 @@ class TestCodeBuildIntegration:
         self, aws_client, create_iam_role_for_sfn, create_state_machine, snapshot
     ):
         """Test Map state containing CodeBuild integration (reproduces GitHub issue scenario)"""
-        
+
         # This reproduces the exact scenario from the GitHub issue:
         # Map state with ItemProcessor containing CodeBuild integration
-        
+
         definition = {
             "Comment": "Test Map state with CodeBuild in ItemProcessor",
             "StartAt": "MapStateTest",
@@ -73,29 +69,22 @@ class TestCodeBuildIntegration:
                 "MapStateTest": {
                     "Type": "Map",
                     "ItemsPath": "$.items",
-                    "ItemSelector": {
-                        "payload.$": "$",
-                        "value.$": "$$.Map.Item.Value"
-                    },
+                    "ItemSelector": {"payload.$": "$", "value.$": "$$.Map.Item.Value"},
                     "ItemProcessor": {
-                        "ProcessorConfig": {
-                            "Mode": "INLINE"
-                        },
+                        "ProcessorConfig": {"Mode": "INLINE"},
                         "StartAt": "BuildStep",
                         "States": {
                             "BuildStep": {
                                 "Type": "Task",
                                 "Resource": "arn:aws:states:::codebuild:startBuild.sync",
-                                "Parameters": {
-                                    "ProjectName.$": "$.value.projectName"
-                                },
-                                "End": True
+                                "Parameters": {"ProjectName.$": "$.value.projectName"},
+                                "End": True,
                             }
-                        }
+                        },
                     },
-                    "End": True
+                    "End": True,
                 }
-            }
+            },
         }
 
         # This should succeed with the fix
@@ -106,16 +95,14 @@ class TestCodeBuildIntegration:
         )
 
         snapshot.match("create-result", create_result)
-        
+
         # Verify the state machine was created with correct definition
         sm_arn = create_result["stateMachineArn"]
-        describe_result = aws_client.stepfunctions.describe_state_machine(
-            stateMachineArn=sm_arn
-        )
-        
+        describe_result = aws_client.stepfunctions.describe_state_machine(stateMachineArn=sm_arn)
+
         snapshot.match("describe-result", describe_result)
         assert describe_result["status"] == "ACTIVE"
-        
+
         # Verify the definition was preserved
         parsed_definition = json.loads(describe_result["definition"])
         assert "MapStateTest" in parsed_definition["States"]
@@ -128,7 +115,7 @@ class TestCodeBuildIntegration:
         self, aws_client, create_iam_role_for_sfn, create_state_machine, snapshot
     ):
         """Test CodeBuild startBuildBatch integration"""
-        
+
         definition = {
             "Comment": "Test CodeBuild batch build integration",
             "StartAt": "BatchBuild",
@@ -136,12 +123,10 @@ class TestCodeBuildIntegration:
                 "BatchBuild": {
                     "Type": "Task",
                     "Resource": "arn:aws:states:::codebuild:startBuildBatch.sync",
-                    "Parameters": {
-                        "ProjectName": "test-batch-project"
-                    },
-                    "End": True
+                    "Parameters": {"ProjectName": "test-batch-project"},
+                    "End": True,
                 }
-            }
+            },
         }
 
         create_result = create_state_machine(
@@ -151,12 +136,10 @@ class TestCodeBuildIntegration:
         )
 
         snapshot.match("create-result", create_result)
-        
+
         sm_arn = create_result["stateMachineArn"]
-        describe_result = aws_client.stepfunctions.describe_state_machine(
-            stateMachineArn=sm_arn
-        )
-        
+        describe_result = aws_client.stepfunctions.describe_state_machine(stateMachineArn=sm_arn)
+
         snapshot.match("describe-result", describe_result)
         assert describe_result["status"] == "ACTIVE"
 
@@ -165,20 +148,13 @@ class TestCloudFormationStepFunctionsErrorHandling:
     """Test improved error handling in CloudFormation deployments"""
 
     @markers.aws.validated
-    def test_invalid_state_machine_clear_error_message(
-        self, aws_client, create_iam_role_for_sfn
-    ):
+    def test_invalid_state_machine_clear_error_message(self, aws_client, create_iam_role_for_sfn):
         """Test that invalid state machines produce clear error messages"""
-        
+
         # This definition has an intentional error (missing StartAt)
         invalid_definition = {
             "Comment": "Invalid state machine",
-            "States": {
-                "TestState": {
-                    "Type": "Pass",
-                    "End": True
-                }
-            }
+            "States": {"TestState": {"Type": "Pass", "End": True}},
         }
 
         with pytest.raises(Exception) as exc_info:
@@ -187,13 +163,12 @@ class TestCloudFormationStepFunctionsErrorHandling:
                 definition=json.dumps(invalid_definition),
                 roleArn=create_iam_role_for_sfn(),
             )
-        
+
         # With the improved error handling, the error message should be informative
         error_message = str(exc_info.value)
-        
+
         # The error should mention the actual problem, not a generic message
         assert error_message != "No active exception to reraise"
         assert error_message != ""
         # Should contain useful information about what went wrong
         assert len(error_message) > 20
-
