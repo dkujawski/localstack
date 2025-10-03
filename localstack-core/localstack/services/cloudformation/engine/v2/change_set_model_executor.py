@@ -500,12 +500,27 @@ class ChangeSetModelExecutor(ChangeSetModelPreproc):
                     resource_provider, extra_resource_properties, payload
                 )
             except Exception as e:
-                reason = str(e)
+                # Enhanced error reporting to avoid cryptic "No active exception to reraise" messages
+                import traceback
+                
+                reason = str(e) if str(e) else f"{type(e).__name__}: {repr(e)}"
+                stack_trace = traceback.format_exc()
+                
+                LOG.error(
+                    "Resource provider operation failed for resource '%s' (type '%s'): %s\nStack trace:\n%s",
+                    logical_resource_id,
+                    resource_type,
+                    reason,
+                    stack_trace,
+                )
+                
+                # Also log at warning level for backwards compatibility
                 LOG.warning(
                     "Resource provider operation failed: '%s'",
                     reason,
                     exc_info=LOG.isEnabledFor(logging.DEBUG) and config.CFN_VERBOSE_ERRORS,
                 )
+                
                 event = ProgressEvent(
                     OperationStatus.FAILED,
                     resource_model={},

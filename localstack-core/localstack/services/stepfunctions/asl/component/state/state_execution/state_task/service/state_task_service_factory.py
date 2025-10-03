@@ -16,6 +16,9 @@ from localstack.services.stepfunctions.asl.component.state.state_execution.state
 from localstack.services.stepfunctions.asl.component.state.state_execution.state_task.service.state_task_service_batch import (
     StateTaskServiceBatch,
 )
+from localstack.services.stepfunctions.asl.component.state.state_execution.state_task.service.state_task_service_codebuild import (
+    StateTaskServiceCodeBuild,
+)
 from localstack.services.stepfunctions.asl.component.state.state_execution.state_task.service.state_task_service_dynamodb import (
     StateTaskServiceDynamoDB,
 )
@@ -47,7 +50,7 @@ from localstack.services.stepfunctions.asl.component.state.state_execution.state
 _UNSUPPORTED_SERVICE_NAMES: Final[set[str]] = {
     "athena",
     "bedrock",
-    "codebuild",
+    # "codebuild",  # Now supported - see StateTaskServiceCodeBuild
     "eks",
     "elasticmapreduce",
     "emr-containers",
@@ -83,6 +86,8 @@ def state_task_service_for(service_name: str) -> StateTaskService:
             return StateTaskServiceGlue()
         case "batch":
             return StateTaskServiceBatch()
+        case "codebuild":
+            return StateTaskServiceCodeBuild()
         case _ if service_name in _UNSUPPORTED_SERVICE_NAMES:
             return StateTaskServiceUnsupported()
         case unknown:
