@@ -1,0 +1,309 @@
+# Building and Deploying LocalStack
+
+This guide explains how to build and deploy this version of LocalStack to your global system.
+
+## Prerequisites
+
+- Python 3.9 or higher
+- Docker (for containerized deployments)
+- Git
+
+## Installation Options
+
+### Option 1: Install Directly in Development Mode (Recommended for Testing)
+
+This installs your current branch directly to your system's Python environment with editable mode, so changes to the code are immediately reflected:
+
+```bash
+# Install with runtime dependencies
+pip3 install -e ".[runtime]"
+
+# Or install with full development dependencies
+pip3 install -e ".[dev]"
+```
+
+**Use this when:** You're actively developing and want your code changes to take effect immediately without reinstalling.
+
+### Option 2: Build and Install Distribution Package
+
+To create a proper distribution package and install it:
+
+```bash
+# 1. Create a virtual environment (if you haven't already)
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 2. Install build dependencies
+pip install --upgrade pip setuptools wheel plux
+
+# 3. Build the entry points (REQUIRED!)
+make entrypoints
+
+# 4. Build the distribution package
+make dist
+```
+
+This creates:
+
+- `dist/localstack-core-<version>.tar.gz` (source distribution)
+- `dist/localstack_core-<version>-py3-none-any.whl` (wheel distribution)
+
+```bash
+# 5. Install globally (deactivate venv first if you want system-wide)
+deactivate
+pip3 install dist/localstack_core-*.whl
+```
+
+**Use this when:** You want to create a proper release package or install a specific version.
+
+### Option 3: Using the Makefile (Quickest for Development)
+
+```bash
+# Install all dev dependencies in a virtual environment
+make install
+
+# This will:
+# - Create a virtual environment (.venv)
+# - Install all dependencies
+# - Install LocalStack in editable mode
+# - Build entry points
+
+# Then activate the venv
+source .venv/bin/activate
+
+# Now you can run localstack
+localstack start
+```
+
+**Use this when:** You're setting up the development environment for the first time.
+
+## Verification Steps
+
+After installation, verify it's working:
+
+```bash
+# Check LocalStack CLI is available
+localstack --version
+
+# Check which localstack binary is being used
+which localstack
+
+# Start LocalStack
+localstack start -d
+
+# Check status
+localstack status services
+
+# View logs
+localstack logs
+
+# Stop LocalStack
+localstack stop
+```
+
+## For CloudFormation v2 Development
+
+If you're working on the CloudFormation v2 branch, use the development helper scripts:
+
+```bash
+# Install in development mode
+make install
+
+# Start LocalStack with CloudFormation enabled
+./start-dev-cfn.sh
+
+# In another terminal, test CloudFormation availability
+./test-cfn-available.sh
+```
+
+See [DEV_SETUP.md](DEV_SETUP.md) for more details on CloudFormation v2 development.
+
+## Installing Specific Dependency Sets
+
+The project supports different dependency sets for different use cases:
+
+```bash
+# Basic CLI only
+make install-basic
+
+# Runtime dependencies (for running services)
+make install-runtime
+
+# Test dependencies
+make install-test
+
+# Full development environment
+make install-dev
+
+# Development with type hints
+make install-dev-types
+
+# S3-only runtime
+make install-s3
+```
+
+## Building Docker Image
+
+To build the LocalStack Docker image:
+
+```bash
+# Build for your platform
+make docker-build
+
+# Or specify platform
+PLATFORM=amd64 make docker-build
+PLATFORM=arm64 make docker-build
+
+# Build with custom image name
+IMAGE_NAME=my-localstack-image make docker-build
+```
+
+## Publishing to PyPI
+
+To publish the package to PyPI (requires credentials):
+
+```bash
+# Clean previous builds
+make clean-dist
+
+# Build and publish
+make publish
+```
+
+This will:
+
+1. Build the distribution packages
+2. Verify entry points are correctly generated
+3. Upload to PyPI using twine
+
+## Important Notes
+
+### Package Name
+
+The package is called `localstack-core`, not just `localstack`.
+
+### Entry Points
+
+The `make entrypoints` step is **critical** - it generates the plugin system entry points that LocalStack uses to discover services and extensions. Without this step, LocalStack will not work correctly.
+
+### Virtual Environment
+
+It's recommended to use a virtual environment to avoid conflicts with system packages:
+
+```bash
+# Create venv
+python3 -m venv .venv
+
+# Activate (macOS/Linux)
+source .venv/bin/activate
+
+# Activate (Windows)
+.venv\Scripts\activate
+```
+
+### Docker vs Native
+
+Most users run LocalStack in Docker containers, but installing natively is useful for:
+
+- Development and debugging
+- Integration with IDEs
+- Custom modifications
+- Performance testing
+
+## Uninstalling
+
+To remove the installed version:
+
+```bash
+pip3 uninstall localstack-core
+```
+
+To completely clean the development environment:
+
+```bash
+make clean
+```
+
+This removes:
+
+- Virtual environment
+- Build artifacts
+- Distribution packages
+- Egg info directories
+
+## Troubleshooting
+
+### Import Errors
+
+If you see import errors after installation:
+
+1. Ensure entry points were generated: `make entrypoints`
+2. Check that `localstack-core/localstack_core.egg-info/entry_points.txt` exists and is non-empty
+3. Reinstall: `pip install -e .`
+
+### Command Not Found
+
+If `localstack` command is not found:
+
+1. Check your PATH includes the Python scripts directory
+2. Use the full path: `python -m localstack.cli.main`
+3. Ensure the package is actually installed: `pip list | grep localstack`
+
+### Permission Errors
+
+Never use `sudo` or run as root. LocalStack must be installed and run under a local non-root user.
+
+For macOS High Sierra permission issues:
+
+```bash
+pip install --user localstack-core
+```
+
+## Development Workflow
+
+Recommended workflow for development:
+
+1. **Initial Setup**
+
+   ```bash
+   make install
+   source .venv/bin/activate
+   ```
+
+2. **Make Code Changes**
+
+   - Edit files in `localstack-core/localstack/`
+
+3. **Test Changes**
+
+   ```bash
+   # For CloudFormation changes
+   ./start-dev-cfn.sh
+   
+   # For other services
+   localstack start
+   ```
+
+4. **Run Tests**
+
+   ```bash
+   make test
+   # Or specific tests
+   pytest tests/path/to/test_file.py
+   ```
+
+5. **Check Code Quality**
+
+   ```bash
+   make lint
+   make format
+   ```
+
+## Additional Resources
+
+- [README.md](README.md) - General project information
+- [DEV_SETUP.md](DEV_SETUP.md) - CloudFormation v2 development setup
+- [QUICK_START_DEV.md](QUICK_START_DEV.md) - Quick start guide
+- [docs/CONTRIBUTING.md](docs/CONTRIBUTING.md) - Contributing guidelines
+- [docs/development-environment-setup/](docs/development-environment-setup/) - Detailed setup guide
+- [Official Documentation](https://docs.localstack.cloud)
