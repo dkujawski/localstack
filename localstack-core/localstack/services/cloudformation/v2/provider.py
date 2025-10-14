@@ -1420,8 +1420,18 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
             template_body = api_utils.extract_template_body(request)
             template = template_preparer.parse_template(template_body)
 
+        # Validate that template is not None and has Resources field
+        if template is None:
+            raise ValidationError("Template format error: Unable to parse template.")
+
+        resources = template.get("Resources")
+        if resources is None:
+            raise ValidationError(
+                "Template format error: At least one Resources member must be defined."
+            )
+
         id_summaries = defaultdict(list)
-        for resource_id, resource in template["Resources"].items():
+        for resource_id, resource in resources.items():
             res_type = resource["Type"]
             id_summaries[res_type].append(resource_id)
 
