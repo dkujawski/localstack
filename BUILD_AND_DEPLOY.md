@@ -2,6 +2,8 @@
 
 This guide explains how to build and deploy this version of LocalStack to your global system.
 
+> **⚠️ FORK NOTICE:** This is a development fork of LocalStack focused on CloudFormation v2. When installed with the recommended method, it will display warnings to prevent accidental production use.
+
 ## Prerequisites
 
 - Python 3.9 or higher
@@ -10,21 +12,41 @@ This guide explains how to build and deploy this version of LocalStack to your g
 
 ## Installation Options
 
-### Option 1: Install Directly in Development Mode (Recommended for Testing)
+### Option 1: Install Fork (Recommended for This Fork)
 
-This installs your current branch directly to your system's Python environment with editable mode, so changes to the code are immediately reflected:
+This fork includes a helper script that installs LocalStack with the correct version identifier to show fork warnings:
 
 ```bash
-# Install with runtime dependencies
-pip3 install -e ".[runtime]"
-
-# Or install with full development dependencies
-pip3 install -e ".[dev]"
+# Install the fork with proper version identification
+./install-fork.sh
 ```
 
-**Use this when:** You're actively developing and want your code changes to take effect immediately without reinstalling.
+This script will:
 
-### Option 2: Build and Install Distribution Package
+- Create/activate the virtual environment
+- Install LocalStack in editable mode with version `4.9.0+fork.cfnv2.dev`
+- Display a production warning when you run `localstack --version` or `localstack start`
+
+**Use this when:** You're working with this fork and want to ensure the fork warnings display correctly.
+
+### Option 2: Install Directly in Development Mode
+
+For manual installation in editable mode:
+
+```bash
+# Activate your virtual environment
+source .venv/bin/activate
+
+# Install with custom fork version
+SETUPTOOLS_SCM_PRETEND_VERSION="4.9.0+fork.cfnv2.dev" pip install -e .
+
+# Or without fork version (will use auto-generated version)
+pip install -e .
+```
+
+**Use this when:** You want more control over the installation process.
+
+### Option 3: Build and Install Distribution Package
 
 To create a proper distribution package and install it:
 
@@ -56,7 +78,7 @@ pip3 install dist/localstack_core-*.whl
 
 **Use this when:** You want to create a proper release package or install a specific version.
 
-### Option 3: Using the Makefile (Quickest for Development)
+### Option 4: Using the Makefile
 
 ```bash
 # Install all dev dependencies in a virtual environment

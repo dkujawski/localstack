@@ -145,6 +145,20 @@ _click_format_option = click.option(
 )
 
 
+def _version_callback(ctx, param, value):
+    """Custom version callback that shows fork warning."""
+    if not value or ctx.resilient_parsing:
+        return
+    click.echo(f"LocalStack CLI {VERSION}")
+    if "+fork" in VERSION:
+        click.echo()
+        click.secho("⚠️  WARNING: This is a DEVELOPMENT FORK of LocalStack.", fg="yellow", bold=True)
+        click.secho(f"   Version: {VERSION}", fg="yellow")
+        click.secho("   Not recommended for production use!", fg="yellow")
+        click.secho("   For official releases, visit: https://github.com/localstack/localstack", fg="yellow")
+    ctx.exit()
+
+
 @click.group(
     name="localstack",
     help="The LocalStack Command Line Interface (CLI)",
@@ -157,11 +171,13 @@ _click_format_option = click.option(
         "show_default": True,
     },
 )
-@click.version_option(
-    VERSION,
+@click.option(
     "--version",
     "-v",
-    message="LocalStack CLI %(version)s",
+    is_flag=True,
+    callback=_version_callback,
+    expose_value=False,
+    is_eager=True,
     help="Show the version of the LocalStack CLI and exit",
 )
 @click.option("-d", "--debug", is_flag=True, help="Enable CLI debugging mode")
@@ -522,6 +538,7 @@ def cmd_start(
         print_profile()
         print_app()
         console.line()
+        print_fork_warning()
 
     from localstack.utils import bootstrap
 
@@ -931,6 +948,21 @@ def print_profile() -> None:
 
 def print_app() -> None:
     console.print("- [bold]App:[/bold] https://app.localstack.cloud")
+
+
+def print_fork_warning() -> None:
+    """Print a warning if this is a development fork build."""
+    if "+fork" in VERSION:
+        console.rule("[yellow]⚠️  WARNING[/yellow]")
+        console.print(
+            "[yellow]This is a DEVELOPMENT FORK of LocalStack.[/yellow]\n"
+            "[yellow]Version:[/yellow] [bold yellow]{version}[/bold yellow]\n"
+            "[yellow]Not recommended for production use![/yellow]\n"
+            "[yellow]For official releases, visit: https://github.com/localstack/localstack[/yellow]".format(
+                version=VERSION
+            )
+        )
+        console.rule()
 
 
 def print_banner() -> None:
