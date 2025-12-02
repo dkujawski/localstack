@@ -3,6 +3,12 @@
 </p>
 
 <p align="center">
+⚠️ <strong>DEVELOPMENT FORK NOTICE</strong> ⚠️<br/>
+This fork bypasses license checks for CloudFormation v2 development.<br/>
+<strong>NOT FOR PRODUCTION USE</strong> - See <a href="LICENSE_BYPASS_WARNING.md">License Compliance Warning</a>
+</p>
+
+<p align="center">
   <img src="docs/localstack-readme-banner.svg" alt="LocalStack - The Leading Platform for Local Cloud Development">
 </p>
 

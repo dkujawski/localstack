@@ -77,12 +77,52 @@ entrypoints:              ## Run plux to build entry points
 	@# make sure that the entrypoints were correctly created and are non-empty
 	@test -s localstack-core/localstack_core.egg-info/entry_points.txt || (echo "Entrypoints were not correctly created! Aborting!" && exit 1)
 
-dist: entrypoints        ## Build source and built (wheel) distributions of the current version
+dist: entrypoints        ## Build source and built (wheel) distributions of the current version (SAFE - no bypass)
+	@echo "Building SAFE distribution (license bypass excluded)..."
+	@# Ensure bypass is not included by default
+	@if [ -f .bypass-enabled ]; then \
+		echo "ERROR: Bypass is currently enabled. Cannot create safe distribution."; \
+		echo "Run 'make disable-bypass' first or use 'make dist-dev' for development builds."; \
+		exit 1; \
+	fi
 	$(VENV_RUN); pip install --upgrade twine; python -m build
+	@echo "✓ Safe distribution created (no license bypass included)"
+
+dist-dev: entrypoints    ## Build DEVELOPMENT distribution (includes license bypass) - NOT FOR PRODUCTION
+	@echo "=============================================="
+	@echo "⚠️  WARNING: BUILDING DEVELOPMENT DISTRIBUTION"
+	@echo "=============================================="
+	@echo ""
+	@echo "This build INCLUDES license bypass mechanisms!"
+	@echo "  - FOR DEVELOPMENT USE ONLY"
+	@echo "  - NOT FOR PRODUCTION"
+	@echo "  - NOT FOR DISTRIBUTION"
+	@echo ""
+	@echo "See LICENSE_BYPASS_WARNING.md for legal implications."
+	@echo ""
+	@read -p "Type 'dev-only' to continue: " confirm; \
+	if [ "$$confirm" != "dev-only" ]; then \
+		echo "Build cancelled."; \
+		exit 1; \
+	fi
+	@# Create marker file
+	@touch .bypass-enabled
+	$(VENV_RUN); pip install --upgrade twine; python -m build
+	@rm -f .bypass-enabled
+	@echo ""
+	@echo "⚠️  Development distribution created"
+	@echo "    DO NOT USE IN PRODUCTION"
+	@echo "=============================================="
 
 publish: clean-dist dist  ## Publish the library to the central PyPi repository
 	# make sure the dist archive contains a non-empty entry_points.txt file before uploading
 	tar --wildcards --to-stdout -xf dist/localstack?core*.tar.gz "localstack?core*/localstack-core/localstack_core.egg-info/entry_points.txt" | grep . > /dev/null 2>&1 || (echo "Refusing upload, localstack-core dist does not contain entrypoints." && exit 1)
+	@# Safety check: ensure no bypass markers in distribution
+	@if tar -tzf dist/localstack?core*.tar.gz | grep -q "bypass\|dev\.env" 2>/dev/null; then \
+		echo "ERROR: Distribution contains bypass files! Refusing to publish."; \
+		echo "This appears to be a development build. Only safe builds can be published."; \
+		exit 1; \
+	fi
 	$(VENV_RUN); twine upload dist/*
 
 coveralls:         		  ## Publish coveralls metrics
@@ -145,6 +185,37 @@ init-precommit:    		  ## install te pre-commit hook into your local git reposit
 docker-build:
 	IMAGE_NAME=$(IMAGE_NAME) PLATFORM=$(PLATFORM) ./bin/docker-helper.sh build
 
+enable-bypass:           ## Enable license bypass for development (creates marker file)
+	@echo "=============================================="
+	@echo "⚠️  ENABLING LICENSE BYPASS"
+	@echo "=============================================="
+	@echo ""
+	@echo "This enables bypass mechanisms for DEVELOPMENT ONLY."
+	@echo ""
+	@echo "Legal Notice:"
+	@echo "  - See LICENSE_BYPASS_WARNING.md"
+	@echo "  - See LICENSE_COMPLIANCE.md"
+	@echo "  - NOT for production use"
+	@echo ""
+	@read -p "Type 'dev-only' to continue: " confirm; \
+	if [ "$$confirm" != "dev-only" ]; then \
+		echo "Cancelled."; \
+		exit 1; \
+	fi
+	@touch .bypass-enabled
+	@echo "✓ Bypass enabled for development"
+	@echo ""
+	@echo "To use bypass:"
+	@echo "  source .dev-bypass/enable-bypass.sh"
+	@echo "  localstack start"
+	@echo ""
+	@echo "To disable bypass:"
+	@echo "  make disable-bypass"
+
+disable-bypass:          ## Disable license bypass (removes marker file)
+	@rm -f .bypass-enabled
+	@echo "✓ License bypass disabled"
+
 clean:             		  ## Clean up (npm dependencies, downloaded infrastructure code, compiled Java classes)
 	rm -rf .filesystem
 	rm -rf build/
@@ -152,6 +223,7 @@ clean:             		  ## Clean up (npm dependencies, downloaded infrastructure 
 	rm -rf *.egg-info
 	rm -rf localstack-core/*.egg-info
 	rm -rf $(VENV_DIR)
+	rm -f .bypass-enabled
 
 clean-dist:				  ## Clean up python distribution directories
 	rm -rf dist/ build/

@@ -3,12 +3,22 @@
 # Helper script to start LocalStack for CloudFormation v2 development
 # This bypasses licensing checks to enable testing of CloudFormation changes
 #
+# ⚠️  WARNING: This script bypasses LocalStack license checks!
+#     - FOR DEVELOPMENT USE ONLY
+#     - NOT FOR PRODUCTION
+#     - See LICENSE_BYPASS_WARNING.md for legal implications
+#
 
 set -e
 
 echo "=========================================="
 echo "Starting LocalStack for CFN v2 Development"
 echo "=========================================="
+echo ""
+echo "⚠️  LICENSE BYPASS WARNING:"
+echo "   This configuration disables license checks"
+echo "   FOR DEVELOPMENT USE ONLY"
+echo "   See LICENSE_BYPASS_WARNING.md for details"
 echo ""
 
 # Set environment variables to enable CloudFormation without license checks

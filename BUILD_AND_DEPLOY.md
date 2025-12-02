@@ -3,6 +3,10 @@
 This guide explains how to build and deploy this version of LocalStack to your global system.
 
 > **⚠️ FORK NOTICE:** This is a development fork of LocalStack focused on CloudFormation v2. When installed with the recommended method, it will display warnings to prevent accidental production use.
+>
+> **⚠️ LICENSE COMPLIANCE:** This fork bypasses license checks for development only. See [LICENSE_BYPASS_WARNING.md](LICENSE_BYPASS_WARNING.md) and [LICENSE_COMPLIANCE.md](LICENSE_COMPLIANCE.md) for legal implications.
+>
+> **🔒 SAFETY BY DEFAULT:** License bypass mechanisms are **EXCLUDED** from default builds and distributions. See [BYPASS_OPT_IN.md](BYPASS_OPT_IN.md) for opt-in configuration.
 
 ## Prerequisites
 
@@ -163,6 +167,53 @@ make install-dev-types
 # S3-only runtime
 make install-s3
 ```
+
+## Bypass Inclusion (Opt-In Only)
+
+**By default, license bypass mechanisms are EXCLUDED from all builds.**
+
+### Safe Build (Default - No Bypass)
+
+```bash
+# Standard safe build - bypass excluded
+make dist
+
+# Verify no bypass in distribution
+tar -tzf dist/localstack-core-*.tar.gz | grep bypass
+# Should return nothing
+```
+
+This is the **recommended** method for any build that might be distributed or deployed beyond local development.
+
+### Development Build (With Bypass)
+
+Only if you need to distribute to other developers for testing:
+
+```bash
+# Requires explicit confirmation
+make dist-dev
+# You will be prompted to type 'dev-only'
+```
+
+**⚠️ WARNING**: Development builds:
+
+- Include license bypass mechanisms
+- Must NEVER be used in production
+- Must NEVER be published to package repositories
+- Are for development/testing only
+
+### Controlling Bypass Inclusion
+
+```bash
+# Enable bypass for current session
+make enable-bypass
+source .dev-bypass/enable-bypass.sh
+
+# Disable bypass
+make disable-bypass
+```
+
+See [BYPASS_OPT_IN.md](BYPASS_OPT_IN.md) for complete configuration documentation.
 
 ## Building Docker Image
 

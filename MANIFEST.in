@@ -6,5 +6,21 @@ exclude .test_durations
 exclude .gitignore
 exclude .pre-commit-config.yaml
 exclude .python-version
+
+# Exclude license bypass files and directories (SAFETY: not included in distributions by default)
+exclude .dev-bypass/**
+exclude .bypass-config
+exclude .bypass-enabled
+exclude dev.env
+exclude dev.env.template
+exclude start-dev-cfn.sh
+exclude test-cfn-available.sh
+exclude install-fork.sh
+exclude debug_cfn_availability.py
+exclude LICENSE_BYPASS_WARNING.md
+exclude DEV_SETUP.md
+exclude QUICK_START_DEV.md
+
 include Makefile
 include LICENSE.txt
+include LICENSE_COMPLIANCE.md

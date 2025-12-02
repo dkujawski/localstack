@@ -3,12 +3,28 @@
 # Helper script to install this LocalStack fork with the custom version identifier
 # This ensures the fork warning displays correctly in the CLI
 #
+# ⚠️  WARNING: This fork bypasses LocalStack license checks!
+#     - FOR DEVELOPMENT USE ONLY
+#     - NOT FOR PRODUCTION
+#     - See LICENSE_BYPASS_WARNING.md for legal implications
+#
 
 set -e
 
 echo "=========================================="
 echo "Installing LocalStack Fork"
 echo "=========================================="
+echo ""
+echo "⚠️  LICENSE NOTICE:"
+echo "   This fork includes license bypass mechanisms"
+echo "   for development purposes only."
+echo ""
+echo "   Read LICENSE_BYPASS_WARNING.md before using!"
+echo ""
+echo "Important Files:"
+echo "   - LICENSE_BYPASS_WARNING.md (Quick warning)"
+echo "   - LICENSE_COMPLIANCE.md (Full legal guide)"
+echo "   - BYPASS_OPT_IN.md (Configuration guide)"
 echo ""
 
 # Fork version identifier

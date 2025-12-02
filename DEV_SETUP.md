@@ -1,5 +1,7 @@
 # CloudFormation v2 Development Setup
 
+> ⚠️ **LICENSE COMPLIANCE NOTICE**: This setup bypasses license checks for development purposes only. See [LICENSE_BYPASS_WARNING.md](LICENSE_BYPASS_WARNING.md) and [LICENSE_COMPLIANCE.md](LICENSE_COMPLIANCE.md) for legal implications and proper usage guidelines.
+
 This guide helps you set up LocalStack for CloudFormation v2 development, bypassing license checks for local testing.
 
 ## Quick Start

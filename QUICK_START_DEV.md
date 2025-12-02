@@ -1,5 +1,7 @@
 # Quick Start: CloudFormation Development
 
+> ⚠️ **WARNING**: This bypasses license checks - Development use only! See [LICENSE_BYPASS_WARNING.md](LICENSE_BYPASS_WARNING.md)
+
 ## TL;DR
 
 ```bash

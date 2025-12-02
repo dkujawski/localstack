@@ -76,3 +76,8 @@ gen/
 
 # setuptools_scm version.py
 */*/version.py
+
+# License bypass marker files
+.bypass-enabled
+.bypass-config
+dev.env

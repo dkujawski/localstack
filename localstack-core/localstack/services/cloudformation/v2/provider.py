@@ -886,6 +886,10 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
         # TODO: what is the correct initial status?
         state.stacks_v2[stack.stack_id] = stack
 
+        # Set template immediately so GetTemplateSummary works during stack creation
+        stack.template = structured_template
+        stack.template_body = template_body
+
         # TODO: reconsider the way parameters are modelled in the update graph process.
         #  The options might be reduce to using the current style, or passing the extra information
         #  as a metadata object. The choice should be made considering when the extra information
@@ -1401,6 +1405,10 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                 )
 
             template = stack.template
+            if template is None:
+                raise ValidationError(
+                    f"Template not found for stack '{stack_name}'. The stack may not have been fully created yet."
+                )
         else:
             template_body = request.get("TemplateBody")
             # s3 or secretsmanager url
@@ -1432,16 +1440,26 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
 
         id_summaries = defaultdict(list)
         for resource_id, resource in resources.items():
-            res_type = resource["Type"]
+            if resource is None:
+                continue
+            res_type = resource.get("Type")
+            if res_type is None:
+                continue
             id_summaries[res_type].append(resource_id)
 
         summarized_parameters = []
-        for parameter_id, parameter_body in template.get("Parameters", {}).items():
+        parameters = template.get("Parameters") or {}
+        for parameter_id, parameter_body in parameters.items():
+            if parameter_body is None:
+                continue
+            parameter_type = parameter_body.get("Type")
+            if parameter_type is None:
+                continue
             summarized_parameters.append(
                 {
                     "ParameterKey": parameter_id,
                     "DefaultValue": parameter_body.get("Default"),
-                    "ParameterType": parameter_body["Type"],
+                    "ParameterType": parameter_type,
                     "Description": parameter_body.get("Description"),
                 }
             )
