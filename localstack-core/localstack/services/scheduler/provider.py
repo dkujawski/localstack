@@ -315,6 +315,7 @@ class SchedulerProvider(SchedulerApi, ServiceLifecycleHook):
                 schedule_expression_timezone,
                 start_date,
                 end_date,
+                group_name,
                 schedule_key,
             )
 
@@ -411,6 +412,7 @@ class SchedulerProvider(SchedulerApi, ServiceLifecycleHook):
         schedule_expression_timezone: Optional[str],
         start_date: Optional[datetime],
         end_date: Optional[datetime],
+        group_name: Optional[ScheduleGroupName],
         schedule_key: str,
     ):
         """Register a recurring schedule (cron or rate)."""
@@ -439,7 +441,7 @@ class SchedulerProvider(SchedulerApi, ServiceLifecycleHook):
                     delay = random.uniform(0, max_window * 60)
                     time.sleep(delay)
             
-            self._execute_schedule(context, name, target, None)
+            self._execute_schedule(context, name, target, group_name)
         
         LOG.debug(f"Adding recurring schedule {name} with cron: {cron}")
         job_id = JobScheduler.instance().add_job(execute_func, cron, enabled=True)
