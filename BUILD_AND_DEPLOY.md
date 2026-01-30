@@ -217,7 +217,9 @@ See [BYPASS_OPT_IN.md](BYPASS_OPT_IN.md) for complete configuration documentatio
 
 ## Building Docker Image
 
-To build the LocalStack Docker image:
+### Standard Build (Safe - No Bypass)
+
+To build the standard LocalStack Docker image:
 
 ```bash
 # Build for your platform
@@ -229,6 +231,56 @@ PLATFORM=arm64 make docker-build
 
 # Build with custom image name
 IMAGE_NAME=my-localstack-image make docker-build
+```
+
+### Development Build (With Bypass)
+
+To build a development Docker image that includes license bypass for testing:
+
+```bash
+# Build development image with bypass enabled
+make docker-build-dev
+
+# Or specify platform
+PLATFORM=amd64 make docker-build-dev
+PLATFORM=arm64 make docker-build-dev
+
+# Build with custom image name
+DEV_IMAGE_NAME=my-localstack-dev make docker-build-dev
+```
+
+**Default image name:** `localstack/localstack-dev:latest`
+
+**⚠️ WARNING**: Development Docker images:
+
+- Include license bypass mechanisms
+- Have services pre-enabled (cloudformation, s3, sqs, sns, lambda, etc.)
+- Have debug logging enabled by default
+- Must NEVER be used in production
+- Must NEVER be pushed to public registries
+- Are for development/testing only
+
+**Environment variables set in dev image:**
+
+```bash
+SERVICES=cloudformation,s3,sqs,sns,lambda,dynamodb,iam,sts,ec2,logs,events,stepfunctions,apigateway,secretsmanager,ssm,kms
+STRICT_SERVICE_LOADING=0
+DEBUG=1
+LOG_LEVEL=debug
+LOCALSTACK_DEV_BUILD=1
+LOCALSTACK_FORK=dkujawski
+```
+
+### Running the Development Docker Image
+
+```bash
+# Run the development image
+docker run -d -p 4566:4566 -p 4510-4559:4510-4559 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  localstack/localstack-dev:latest
+
+# Or with docker-compose (create docker-compose.dev.yml)
+docker-compose -f docker-compose.dev.yml up
 ```
 
 ## Publishing to PyPI

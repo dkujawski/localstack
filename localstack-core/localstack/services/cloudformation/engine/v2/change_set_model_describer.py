@@ -92,7 +92,15 @@ class ChangeSetModelDescriber(ChangeSetModelPreproc):
                     property_name=attribute_name,
                 )
             except RuntimeError:
-                value = CHANGESET_KNOWN_AFTER_APPLY
+                # Resource doesn't exist yet (being created) - try to synthesize
+                # the attribute value, otherwise fall back to KNOWN_AFTER_APPLY
+                try:
+                    value = self._synthesize_attribute_for_new_resource(
+                        node_resource=node_resource,
+                        attribute_name=attribute_name,
+                    )
+                except RuntimeError:
+                    value = CHANGESET_KNOWN_AFTER_APPLY
 
         return value
 

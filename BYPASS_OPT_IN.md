@@ -74,7 +74,31 @@ You will be prompted to type `dev-only` to confirm you understand this is for de
 - Used in commercial environments
 - Published to package repositories
 
-### Option 3: Manual Configuration
+### Option 3: Build Development Docker Image
+
+To build a Docker image with bypass enabled:
+
+```bash
+# Build development Docker image
+make docker-build-dev
+
+# Run the development image
+docker run -d -p 4566:4566 -p 4510-4559:4510-4559 \
+  -v /var/run/docker.sock:/var/run/docker.sock \
+  localstack/localstack-dev:latest
+```
+
+This creates an image named `localstack/localstack-dev:latest` with:
+- Pre-configured environment variables for bypass
+- Services enabled by default
+- Debug logging enabled
+
+**⚠️ WARNING**: Development Docker images must NEVER be:
+- Deployed to production
+- Pushed to public registries
+- Used in commercial environments
+
+### Option 4: Manual Configuration
 
 For advanced users who want fine-grained control:
 

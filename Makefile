@@ -1,4 +1,5 @@
 IMAGE_NAME ?= localstack/localstack
+DEV_IMAGE_NAME ?= localstack/localstack-dev
 DEFAULT_TAG ?= latest
 VENV_BIN ?= python3 -m venv
 VENV_DIR ?= .venv
@@ -182,8 +183,34 @@ format-modified:          ## Run ruff to format only modified code
 init-precommit:    		  ## install te pre-commit hook into your local git repository
 	($(VENV_RUN); pre-commit install)
 
-docker-build:
+docker-build:             ## Build the standard Docker image (SAFE - no bypass)
 	IMAGE_NAME=$(IMAGE_NAME) PLATFORM=$(PLATFORM) ./bin/docker-helper.sh build
+
+docker-build-dev:         ## Build DEVELOPMENT Docker image (includes license bypass) - NOT FOR PRODUCTION
+	@echo "=============================================="
+	@echo "⚠️  WARNING: BUILDING DEVELOPMENT DOCKER IMAGE"
+	@echo "=============================================="
+	@echo ""
+	@echo "This build INCLUDES license bypass mechanisms!"
+	@echo "  - FOR DEVELOPMENT USE ONLY"
+	@echo "  - NOT FOR PRODUCTION"
+	@echo "  - NOT FOR DISTRIBUTION"
+	@echo ""
+	@echo "See LICENSE_BYPASS_WARNING.md for legal implications."
+	@echo ""
+	@# Ensure dev.env exists (copy from template if not)
+	@if [ ! -f dev.env ]; then \
+		echo "Creating dev.env from template..."; \
+		cp .dev-bypass/dev.env.template dev.env; \
+	fi
+	@# Build with development Dockerfile
+	IMAGE_NAME=$(DEV_IMAGE_NAME) PLATFORM=$(PLATFORM) DOCKERFILE=Dockerfile.dev ./bin/docker-helper.sh build
+	@echo ""
+	@echo "=============================================="
+	@echo "⚠️  Development Docker image built successfully"
+	@echo "    Image: $(DEV_IMAGE_NAME):$(DEFAULT_TAG)"
+	@echo "    DO NOT USE IN PRODUCTION"
+	@echo "=============================================="
 
 enable-bypass:           ## Enable license bypass for development (creates marker file)
 	@echo "=============================================="
@@ -229,4 +256,4 @@ clean-dist:				  ## Clean up python distribution directories
 	rm -rf dist/ build/
 	rm -rf localstack-core/*.egg-info
 
-.PHONY: usage freeze install-basic install-runtime install-test install-dev install entrypoints dist publish coveralls start docker-run-tests docker-cp-coverage test test-coverage lint lint-modified format format-modified init-precommit clean clean-dist upgrade-pinned-dependencies
+.PHONY: usage freeze install-basic install-runtime install-test install-dev install entrypoints dist publish coveralls start docker-run-tests docker-cp-coverage test test-coverage lint lint-modified format format-modified init-precommit clean clean-dist upgrade-pinned-dependencies docker-build docker-build-dev enable-bypass disable-bypass
