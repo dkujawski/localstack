@@ -28,7 +28,7 @@ echo "   - BYPASS_OPT_IN.md (Configuration guide)"
 echo ""
 
 # Fork version identifier
-FORK_VERSION="4.9.0+fork.cfnv2.dev"
+FORK_VERSION="4.9.1+fork.cfnv2.dev"
 
 # Check if virtual environment exists
 if [ ! -d ".venv" ]; then
@@ -39,11 +39,20 @@ fi
 # Activate virtual environment
 source .venv/bin/activate
 
+# Check for localstack-ext and uninstall if present (causes version conflicts with fork)
+if pip show localstack-ext > /dev/null 2>&1; then
+    echo "⚠️  Found localstack-ext installed"
+    echo "   Uninstalling to avoid version conflicts with fork..."
+    pip uninstall -y localstack-ext || true
+    echo ""
+fi
+
 echo "Installing LocalStack fork with version: $FORK_VERSION"
+echo "   (including runtime dependencies for --host mode)"
 echo ""
 
-# Install with custom version
-SETUPTOOLS_SCM_PRETEND_VERSION="$FORK_VERSION" pip install -e .
+# Install with custom version and runtime extras (includes rolo and other runtime deps)
+SETUPTOOLS_SCM_PRETEND_VERSION="$FORK_VERSION" pip install -e ".[runtime]"
 
 echo ""
 echo "=========================================="
@@ -52,6 +61,9 @@ echo "=========================================="
 echo ""
 echo "Verifying installation:"
 python -c "from localstack.version import __version__; print(f'  Version: {__version__}')"
+echo ""
+echo "Note: localstack-ext was uninstalled (if present) to avoid version conflicts."
+echo "      The fork version is incompatible with published localstack-ext packages."
 echo ""
 echo "To start LocalStack for CloudFormation development:"
 echo "  ./start-dev-cfn.sh"

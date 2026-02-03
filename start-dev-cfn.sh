@@ -26,6 +26,7 @@ export SERVICES=cloudformation
 export STRICT_SERVICE_LOADING=0
 export DEBUG=1
 export LOG_LEVEL=debug
+export DISABLE_EVENTS=1
 
 # Enable CloudFormation v2 if needed (based on your branch work)
 # Uncomment if you need to explicitly enable v2 engine
@@ -36,6 +37,7 @@ echo "  SERVICES=$SERVICES"
 echo "  STRICT_SERVICE_LOADING=$STRICT_SERVICE_LOADING"
 echo "  DEBUG=$DEBUG"
 echo "  LOG_LEVEL=$LOG_LEVEL"
+echo "  DISABLE_EVENTS=$DISABLE_EVENTS"
 echo ""
 
 # Check if virtual environment exists
@@ -51,6 +53,12 @@ source .venv/bin/activate
 if ! python -c "import localstack" 2>/dev/null; then
     echo "Installing LocalStack dependencies..."
     make install-dev
+fi
+
+# Ensure entry points are created (required for plugin system)
+if [ ! -s "localstack-core/localstack_core.egg-info/entry_points.txt" ]; then
+    echo "Creating entry points..."
+    make entrypoints
 fi
 
 echo ""

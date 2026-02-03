@@ -149,14 +149,21 @@ TESTS_PRO_ROOT_DIR = LOCALSTACK_PRO_ROOT_DIR.joinpath(
     "localstack-pro-core/tests/aws/services/cloudformation/resource_providers"
 )
 
+# Only assert base directories exist (always needed)
 assert LOCALSTACK_ROOT_DIR.is_dir(), f"{LOCALSTACK_ROOT_DIR} does not exist"
-assert LOCALSTACK_PRO_ROOT_DIR.is_dir(), f"{LOCALSTACK_PRO_ROOT_DIR} does not exist"
 assert TESTS_ROOT_DIR.is_dir(), f"{TESTS_ROOT_DIR} does not exist"
-assert TESTS_PRO_ROOT_DIR.is_dir(), f"{TESTS_PRO_ROOT_DIR} does not exist"
+
+# Pro directories are optional - only checked when pro=True is used
+# (dist-dev features make localstack-pro unnecessary for development)
 
 
 def root_dir(pro: bool = False) -> Path:
     if pro:
+        if not LOCALSTACK_PRO_ROOT_DIR.is_dir():
+            raise ValueError(
+                f"localstack-pro directory not found at {LOCALSTACK_PRO_ROOT_DIR}. "
+                "Pro features require localstack-pro to be available."
+            )
         return LOCALSTACK_PRO_ROOT_DIR
     else:
         return LOCALSTACK_ROOT_DIR
@@ -164,6 +171,11 @@ def root_dir(pro: bool = False) -> Path:
 
 def tests_root_dir(pro: bool = False) -> Path:
     if pro:
+        if not TESTS_PRO_ROOT_DIR.is_dir():
+            raise ValueError(
+                f"localstack-pro tests directory not found at {TESTS_PRO_ROOT_DIR}. "
+                "Pro features require localstack-pro to be available."
+            )
         return TESTS_PRO_ROOT_DIR
     else:
         return TESTS_ROOT_DIR
