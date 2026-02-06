@@ -474,6 +474,9 @@ class CloudformationProviderV2(CloudformationProvider, ServiceLifecycleHook):
                     initial_status=StackStatus.REVIEW_IN_PROGRESS,
                 )
                 state.stacks_v2[stack.stack_id] = stack
+                # Set template immediately so GetTemplateSummary works before/during/after ExecuteChangeSet
+                stack.template = structured_template
+                stack.template_body = template_body
             else:
                 if not active_stack_candidates:
                     raise ValidationError(f"Stack '{stack_name}' does not exist.")
