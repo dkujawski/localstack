@@ -59,8 +59,9 @@ install-test: venv        ## Install requirements to run tests into venv
 	$(VENV_RUN); $(PIP_CMD) install -r requirements-test.txt
 	$(VENV_RUN); $(PIP_CMD) install $(PIP_OPTS) -e ".[test]"
 
-install-dev: venv         ## Install developer requirements into venv
+install-dev: venv         ## Install developer requirements into venv (incl. service_identity for dist build)
 	$(VENV_RUN); $(PIP_CMD) install -r requirements-dev.txt
+	$(VENV_RUN); $(PIP_CMD) install $(PIP_OPTS) service_identity
 	$(VENV_RUN); $(PIP_CMD) install $(PIP_OPTS) -e ".[dev]"
 
 install-dev-types: venv   ## Install developer requirements incl. type hints into venv

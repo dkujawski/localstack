@@ -28,7 +28,7 @@ echo "   - BYPASS_OPT_IN.md (Configuration guide)"
 echo ""
 
 # Fork version identifier
-FORK_VERSION="4.9.1+fork.cfnv2.dev"
+FORK_VERSION="4.9.2+fork.cfnv2.dev"
 
 # Check if virtual environment exists
 if [ ! -d ".venv" ]; then
