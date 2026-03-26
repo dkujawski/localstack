@@ -134,6 +134,24 @@ class LambdaEventSourceMappingProvider(ResourceProvider[LambdaEventSourceMapping
                 transformed_tags[tag_definition["Key"]] = tag_definition["Value"]
             params["Tags"] = transformed_tags
 
+        # Convert SQS queue URL to ARN if EventSourceArn is a URL
+        if params.get("EventSourceArn") and (
+            params["EventSourceArn"].startswith("http://") or params["EventSourceArn"].startswith("https://")
+        ):
+            queue_url = params["EventSourceArn"]
+            sqs_client = request.aws_client_factory.sqs
+            try:
+                queue_attributes = sqs_client.get_queue_attributes(
+                    QueueUrl=queue_url, AttributeNames=["QueueArn"]
+                )
+                params["EventSourceArn"] = queue_attributes["Attributes"]["QueueArn"]
+            except Exception as e:
+                # If conversion fails, raise a clearer error
+                raise ValueError(
+                    f"Failed to convert queue URL to ARN: {queue_url}. "
+                    f"EventSourceArn must be an ARN or a valid SQS queue URL. Error: {e}"
+                )
+
         response = lambda_client.create_event_source_mapping(**params)
         model["Id"] = response["UUID"]
         model["EventSourceMappingArn"] = response["EventSourceMappingArn"]

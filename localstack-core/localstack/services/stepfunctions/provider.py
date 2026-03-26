@@ -380,14 +380,34 @@ class StepFunctionsProvider(StepfunctionsApi, ServiceLifecycleHook):
                 static_analyser.analyse(definition)
         except ASLParserException as asl_parser_exception:
             invalid_definition = InvalidDefinition()
-            invalid_definition.message = repr(asl_parser_exception)
+            # Enhanced error reporting with more context
+            definition_preview = definition[:500] if len(definition) > 500 else definition
+            invalid_definition.message = (
+                f"ASL Parser Error: {repr(asl_parser_exception)}\n"
+                f"Definition preview: {definition_preview}..."
+            )
             raise invalid_definition
         except Exception as exception:
             exception_name = exception.__class__.__name__
             exception_args = list(exception.args)
+            exception_str = str(exception) if str(exception) else "No message"
+            definition_preview = definition[:500] if len(definition) > 500 else definition
+
             invalid_definition = InvalidDefinition()
             invalid_definition.message = (
-                f"Error={exception_name} Args={exception_args} in definition '{definition}'."
+                f"State Machine Validation Error:\n"
+                f"  Error Type: {exception_name}\n"
+                f"  Error Args: {exception_args}\n"
+                f"  Error Message: {exception_str}\n"
+                f"  Definition preview: {definition_preview}..."
+            )
+
+            # Log the full error for debugging
+            LOG.exception(
+                "State machine validation failed: %s: %s\nFull definition:\n%s",
+                exception_name,
+                exception_str,
+                definition,
             )
             raise invalid_definition
 

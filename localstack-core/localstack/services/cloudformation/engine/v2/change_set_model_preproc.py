@@ -2,11 +2,14 @@ from __future__ import annotations
 
 import base64
 import copy
+import logging
 import re
 from collections.abc import Callable
 from typing import Any, Final, Generic, TypeVar
 
 from botocore.exceptions import ClientError
+
+LOG = logging.getLogger(__name__)
 
 from localstack import config
 from localstack.aws.api.cloudformation import ResourceStatus
@@ -568,9 +571,23 @@ class ChangeSetModelPreproc(ChangeSetModelVisitor):
         logical_name_of_resource = arguments_list[0]
         attribute_name = arguments_list[1]
 
+        LOG.debug(
+            "[_resolve_attribute] Resolving attribute '%s.%s' (select_before=%s)",
+            logical_name_of_resource,
+            attribute_name,
+            select_before,
+        )
+
         node_resource = self._get_node_resource_for(
             resource_name=logical_name_of_resource,
             node_template=self._change_set.update_model.node_template,
+        )
+
+        LOG.debug(
+            "[_resolve_attribute] Found node_resource: name=%s, type_=%s, type_class=%s",
+            node_resource.name,
+            getattr(node_resource.type_, 'value', 'N/A'),
+            type(node_resource.type_).__name__,
         )
 
         if not is_nothing(node_resource.condition_reference):
@@ -592,22 +609,191 @@ class ChangeSetModelPreproc(ChangeSetModelVisitor):
         )
         if node_property is not None:
             # The property is statically defined in the template and its value can be computed.
+            LOG.debug("[_resolve_attribute] Found static property '%s' in template", attribute_name)
             property_delta = self.visit(node_property)
             value = property_delta.before if select_before else property_delta.after
         else:
             # The property is not statically defined and must therefore be available in
             # the properties deployed set.
+            LOG.debug(
+                "[_resolve_attribute] Property '%s' not static, trying deployed resources",
+                attribute_name,
+            )
             if select_before:
                 value = self._before_deployed_property_value_of(
                     resource_logical_id=logical_name_of_resource,
                     property_name=attribute_name,
                 )
             else:
-                value = self._after_deployed_property_value_of(
-                    resource_logical_id=logical_name_of_resource,
-                    property_name=attribute_name,
-                )
+                # For "after" state, try deployed resources first, but if the resource
+                # is being created (doesn't exist yet), synthesize the attribute value.
+                try:
+                    value = self._after_deployed_property_value_of(
+                        resource_logical_id=logical_name_of_resource,
+                        property_name=attribute_name,
+                    )
+                    LOG.debug(
+                        "[_resolve_attribute] Found in deployed resources: %s", value
+                    )
+                except RuntimeError as e:
+                    # Resource doesn't exist in deployed resources - try to synthesize
+                    LOG.debug(
+                        "[_resolve_attribute] Not in deployed resources (%s), trying synthesis",
+                        str(e),
+                    )
+                    value = self._synthesize_attribute_for_new_resource(
+                        node_resource=node_resource,
+                        attribute_name=attribute_name,
+                    )
+                    LOG.debug("[_resolve_attribute] Synthesized value: %s", value)
         return value
+
+    def _synthesize_attribute_for_new_resource(
+        self, node_resource: NodeResource, attribute_name: str
+    ) -> str:
+        """
+        Synthesize attribute values for resources being created.
+
+        When a resource is being created and another resource references its attributes
+        (e.g., via Fn::Sub or Fn::GetAtt), we need to synthesize the attribute value
+        since the resource doesn't exist in deployed resources yet.
+        """
+        LOG.debug(
+            "[_synthesize_attribute] Synthesizing '%s' for resource '%s'",
+            attribute_name,
+            node_resource.name,
+        )
+        LOG.debug(
+            "[_synthesize_attribute] node_resource.type_ class: %s",
+            type(node_resource.type_).__name__,
+        )
+
+        # Get resource type from the node directly from the terminal value
+        # We access .value directly to avoid triggering recursive visits that could
+        # cause circular dependency issues during Fn::Sub resolution
+        # Check TerminalValueModified first since it's a subclass of TerminalValue
+        resource_type = None
+        if isinstance(node_resource.type_, TerminalValueModified):
+            # For modified resources, use the new (modified) value
+            resource_type = node_resource.type_.modified_value
+            LOG.debug("[_synthesize_attribute] Got type from TerminalValueModified.modified_value: %s", resource_type)
+        elif isinstance(node_resource.type_, TerminalValue):
+            resource_type = node_resource.type_.value
+            LOG.debug("[_synthesize_attribute] Got type from TerminalValue.value: %s", resource_type)
+        elif hasattr(node_resource.type_, 'value'):
+            resource_type = node_resource.type_.value
+            LOG.debug("[_synthesize_attribute] Got type from hasattr .value: %s", resource_type)
+        else:
+            LOG.debug(
+                "[_synthesize_attribute] Could not get resource type! type_ attrs: %s",
+                dir(node_resource.type_),
+            )
+
+        LOG.debug(
+            "[_synthesize_attribute] resource_type=%s, attribute_name=%s",
+            resource_type,
+            attribute_name,
+        )
+
+        # Handle Lambda/Serverless function ARN synthesis
+        if resource_type in ("AWS::Lambda::Function", "AWS::Serverless::Function"):
+            if attribute_name == "Arn":
+                LOG.debug("[_synthesize_attribute] Matched Lambda/Serverless function, synthesizing ARN")
+                return self._synthesize_lambda_arn(node_resource)
+
+        # Handle API Gateway RestApi ID (commonly referenced)
+        if resource_type in ("AWS::ApiGateway::RestApi", "AWS::Serverless::Api"):
+            if attribute_name == "RootResourceId":
+                # Return a placeholder that will be resolved at execution time
+                LOG.debug("[_synthesize_attribute] Matched API Gateway, returning placeholder")
+                return f"{{resolve:{node_resource.name}.RootResourceId}}"
+
+        LOG.error(
+            "[_synthesize_attribute] FAILED - Cannot synthesize attribute '%s' for resource '%s' of type '%s'",
+            attribute_name,
+            node_resource.name,
+            resource_type,
+        )
+        raise RuntimeError(
+            f"Cannot synthesize attribute '{attribute_name}' for resource "
+            f"'{node_resource.name}' of type '{resource_type}'"
+        )
+
+    def _synthesize_lambda_arn(self, node_resource: NodeResource) -> str:
+        """
+        Synthesize Lambda function ARN from template properties.
+
+        Lambda ARN format: arn:aws:lambda:{region}:{account_id}:function:{function_name}
+        """
+        LOG.debug("[_synthesize_lambda_arn] Starting for resource '%s'", node_resource.name)
+        function_name = None
+
+        # Try to get FunctionName from the template properties
+        # We need to extract the value directly without triggering full visit()
+        # to avoid circular dependencies during Fn::Sub resolution
+        function_name_prop = self._get_node_property_for("FunctionName", node_resource)
+        LOG.debug("[_synthesize_lambda_arn] function_name_prop: %s", function_name_prop)
+
+        if function_name_prop is not None:
+            # Try to get the value directly from the property's terminal value
+            # Check TerminalValueModified first since it's a subclass of TerminalValue
+            prop_value = function_name_prop.value
+            LOG.debug(
+                "[_synthesize_lambda_arn] prop_value class: %s, value: %s",
+                type(prop_value).__name__,
+                getattr(prop_value, 'value', getattr(prop_value, 'modified_value', 'N/A')),
+            )
+
+            if isinstance(prop_value, TerminalValueModified):
+                # For modified values, use the new (modified) value
+                function_name = prop_value.modified_value
+                LOG.debug("[_synthesize_lambda_arn] Got from TerminalValueModified: %s", function_name)
+            elif isinstance(prop_value, TerminalValue):
+                function_name = prop_value.value
+                LOG.debug("[_synthesize_lambda_arn] Got from TerminalValue: %s", function_name)
+            elif hasattr(prop_value, 'value'):
+                function_name = prop_value.value
+                LOG.debug("[_synthesize_lambda_arn] Got from hasattr .value: %s", function_name)
+            else:
+                # If property is complex (e.g., intrinsic function), try visiting
+                # but catch any errors to avoid breaking the synthesis
+                LOG.debug("[_synthesize_lambda_arn] Property is complex, attempting visit()")
+                try:
+                    prop_delta = self.visit(function_name_prop)
+                    LOG.debug(
+                        "[_synthesize_lambda_arn] visit() returned: before=%s, after=%s",
+                        prop_delta.before,
+                        prop_delta.after,
+                    )
+                    if not is_nothing(prop_delta.after):
+                        function_name = prop_delta.after
+                    elif not is_nothing(prop_delta.before):
+                        function_name = prop_delta.before
+                except RuntimeError as e:
+                    # Fall back to logical resource name if resolution fails
+                    LOG.debug("[_synthesize_lambda_arn] visit() failed: %s", str(e))
+                    pass
+
+        # Fall back to logical resource name if FunctionName not found or couldn't be resolved
+        if function_name is None or is_nothing(function_name):
+            LOG.debug(
+                "[_synthesize_lambda_arn] Using logical resource name as fallback: %s",
+                node_resource.name,
+            )
+            function_name = node_resource.name
+
+        # Ensure function_name is a string
+        if not isinstance(function_name, str):
+            LOG.debug("[_synthesize_lambda_arn] Converting function_name to string: %s", function_name)
+            function_name = str(function_name)
+
+        account_id = self._change_set.account_id
+        region = self._change_set.region_name
+        partition = get_partition(region)
+
+        arn = f"arn:{partition}:lambda:{region}:{account_id}:function:{function_name}"
+        LOG.debug("[_synthesize_lambda_arn] Synthesized ARN: %s", arn)
+        return arn
 
     def visit_node_intrinsic_function_fn_get_att(
         self, node_intrinsic_function: NodeIntrinsicFunction
@@ -751,30 +937,42 @@ class ChangeSetModelPreproc(ChangeSetModelVisitor):
                 )
             sub_string = string_template
             template_variable_names = re.findall("\\${([^}]+)}", string_template)
+            LOG.debug(
+                "[Fn::Sub] Processing template: '%s', variables: %s, select_before=%s",
+                string_template[:100] + "..." if len(string_template) > 100 else string_template,
+                template_variable_names,
+                select_before,
+            )
             for template_variable_name in template_variable_names:
                 template_variable_value = Nothing
 
                 # Try to resolve the variable name as pseudo parameter.
                 if template_variable_name in _PSEUDO_PARAMETERS:
+                    LOG.debug("[Fn::Sub] '%s' is a pseudo parameter", template_variable_name)
                     template_variable_value = self._resolve_pseudo_parameter(
                         pseudo_parameter_name=template_variable_name
                     )
 
                 # Try to resolve the variable name as an entry to the defined parameters.
                 elif template_variable_name in sub_parameters:
+                    LOG.debug("[Fn::Sub] '%s' is in sub_parameters", template_variable_name)
                     template_variable_value = sub_parameters[template_variable_name]
 
                 # Try to resolve the variable name as GetAtt.
                 elif "." in template_variable_name:
+                    LOG.debug("[Fn::Sub] '%s' looks like GetAtt, calling _resolve_attribute", template_variable_name)
                     try:
                         template_variable_value = self._resolve_attribute(
                             arguments=template_variable_name, select_before=select_before
                         )
-                    except RuntimeError:
+                        LOG.debug("[Fn::Sub] _resolve_attribute returned: %s", template_variable_value)
+                    except RuntimeError as e:
+                        LOG.debug("[Fn::Sub] _resolve_attribute raised RuntimeError: %s", str(e))
                         pass
 
                 # Try to resolve the variable name as Ref.
                 else:
+                    LOG.debug("[Fn::Sub] '%s' looks like Ref, calling _resolve_reference", template_variable_name)
                     try:
                         resource_delta = self._resolve_reference(logical_id=template_variable_name)
                         template_variable_value = (
@@ -782,10 +980,15 @@ class ChangeSetModelPreproc(ChangeSetModelVisitor):
                         )
                         if isinstance(template_variable_value, PreprocResource):
                             template_variable_value = template_variable_value.physical_resource_id
-                    except RuntimeError:
+                    except RuntimeError as e:
+                        LOG.debug("[Fn::Sub] _resolve_reference raised RuntimeError: %s", str(e))
                         pass
 
                 if is_nothing(template_variable_value):
+                    LOG.error(
+                        "[Fn::Sub] FAILED to resolve variable '%s' - raising error",
+                        template_variable_name,
+                    )
                     raise RuntimeError(
                         f"Undefined variable name in Fn::Sub string template '{template_variable_name}'"
                     )

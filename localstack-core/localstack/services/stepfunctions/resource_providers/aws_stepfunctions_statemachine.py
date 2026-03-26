@@ -244,7 +244,7 @@ def _apply_substitutions(definition: str, substitutions: dict[str, str]) -> str:
     for token in tokens:
         raw_token = token[2:-1]  # strip ${ and }
         if raw_token not in substitutions:
-            raise
+            raise ValueError(f"Missing substitution value for token: {raw_token}")
         result = result.replace(token, substitutions[raw_token])
 
     return result

@@ -100,6 +100,35 @@ Please note that there are a few pitfalls when configuring your stack manually v
 $ localstack config validate
 ```
 
+## Viewing Logs
+
+LocalStack logs are available in these places:
+
+### Docker Container Logs (Main LocalStack logs)
+
+The LocalStack container is named `localstack-main`. Access logs via:
+
+```console
+# View logs in real-time
+docker logs -f localstack-main
+
+# View last 100 lines
+docker logs --tail 100 localstack-main
+
+# View logs with timestamps
+docker logs -t localstack-main
+```
+
+Alternatively, you can use the LocalStack CLI to view logs:
+
+```console
+# View logs in real-time
+localstack logs -f
+
+# View last 100 lines
+localstack logs --tail 100
+```
+
 ## Base Image Tags
 
 We do push a set of different image tags for the LocalStack Docker images. When using LocalStack, you can decide which tag you want to use.These tags have different semantics and will be updated on different occasions:

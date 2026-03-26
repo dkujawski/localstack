@@ -3,6 +3,12 @@
 </p>
 
 <p align="center">
+⚠️ <strong>DEVELOPMENT FORK NOTICE</strong> ⚠️<br/>
+This fork bypasses license checks for CloudFormation v2 development.<br/>
+<strong>NOT FOR PRODUCTION USE</strong> - See <a href="LICENSE_BYPASS_WARNING.md">License Compliance Warning</a>
+</p>
+
+<p align="center">
   <img src="docs/localstack-readme-banner.svg" alt="LocalStack - The Leading Platform for Local Cloud Development">
 </p>
 
@@ -66,7 +72,7 @@ If Brew is not installed on your machine, you can download the pre-built LocalSt
 
 - Visit [localstack/localstack-cli](https://github.com/localstack/localstack-cli/releases/latest) and download the latest release for your platform.
 - Extract the downloaded archive to a directory included in your `PATH` variable:
-    -   For macOS/Linux, use the command: `sudo tar xvzf ~/Downloads/localstack-cli-*-darwin-*-onefile.tar.gz -C /usr/local/bin`
+  - For macOS/Linux, use the command: `sudo tar xvzf ~/Downloads/localstack-cli-*-darwin-*-onefile.tar.gz -C /usr/local/bin`
 
 ### PyPI (macOS, Linux, Windows)
 
@@ -153,9 +159,9 @@ To start using LocalStack, check out our [documentation](https://docs.localstack
 
 To use LocalStack with a graphical user interface, you can use the following UI clients:
 
-* [LocalStack Web Application](https://app.localstack.cloud)
-* [LocalStack Desktop](https://docs.localstack.cloud/user-guide/tools/localstack-desktop/)
-* [LocalStack Docker Extension](https://docs.localstack.cloud/user-guide/tools/localstack-docker-extension/)
+- [LocalStack Web Application](https://app.localstack.cloud)
+- [LocalStack Desktop](https://docs.localstack.cloud/user-guide/tools/localstack-desktop/)
+- [LocalStack Docker Extension](https://docs.localstack.cloud/user-guide/tools/localstack-docker-extension/)
 
 ## Releases
 
@@ -167,6 +173,7 @@ If you are interested in contributing to LocalStack:
 
 - Start by reading our [contributing guide](docs/CONTRIBUTING.md).
 - Check out our [development environment setup guide](docs/development-environment-setup/README.md).
+- Learn how to [build and deploy LocalStack](BUILD_AND_DEPLOY.md) to your local system.
 - Navigate our codebase and [open issues](https://github.com/localstack/localstack/issues).
 
 We are thankful for all the contributions and feedback we receive.
